@@ -17,6 +17,10 @@
    level 2, an approved and accepted ADR); git commit/push with pending doc sync or
    untested increment; deploy before "freeze_until". Editing state.json asks, so
    approvals stay with the user. Bash redirections are not inspected.
+   The project is the one where git runs (cd / git -C), not only the session's folder.
+   An untested increment may still COMMIT documents: only when every pending change in
+   that repository is a document and the command runs nothing but cd and git. Push stays
+   blocked. A git target that cannot be resolved (e.g. cd "$DIR") asks.
 
 Gates 1-4 only "ask" (never silent deny): Notion ADRs can't be checked from here,
 and the 24h freeze may be lifted only with explicit user confirmation.
@@ -26,7 +30,7 @@ No-op outside a project whose AGENTS.md contains "Zero-Skip Gates".
     event_start: 2026-12-05T18:00:00-05:00
     event_end:   2026-12-05T23:00:00-05:00   # optional, default start + 12h
 """
-import json, os, re, sys
+import json, os, re, shlex, subprocess, sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -174,14 +178,98 @@ def check_increment_write(root, path, state):
         block(f"Nivel {level}: se necesita 'phase_3_adr_approved' y un ADR aceptado en docs/adr/ antes de tocar código.")
 
 
+DOC_SUFFIXES = {".md", ".bpmn", ".dmn", ".drawio", ".png", ".svg"}
+DOC_NAMES = {".gitignore", ".bpmnlintrc"}
+SEPARATORS = {"&&", "||", ";", "|", "&", ";;"}
+SAFE_GIT = {"add", "commit", "status", "log", "diff"}
+
+
+def git_runs(cmd, cwd):
+    """(runs, only_git): where each `git commit|push` would run, as (folder or None if unknown, subcommand).
+
+    only_git says the command does nothing besides cd and harmless git subcommands, so no file can change before the commit."""
+    try:
+        lexer = shlex.shlex(cmd.replace("\\\n", " ").replace("\n", " ; "), posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        return [(None, m.group(1)) for m in GIT_WRITE_RE.finditer(cmd)], False
+    segments, current = [], []
+    for token in tokens + [";"]:
+        if token in SEPARATORS:
+            if current:
+                segments.append(current)
+            current = []
+        else:
+            current.append(token)
+    here, runs, only_git = Path(cwd), [], True
+
+    def move(base, target):
+        if base is None or any(c in target for c in "$`*?"):
+            return None
+        path = Path(os.path.expanduser(target))
+        path = path if path.is_absolute() else base / path
+        return path if path.is_dir() else None
+
+    for seg in segments:
+        if seg[0] == "cd" and len(seg) == 2:
+            here = move(here, seg[1])
+            continue
+        if seg[0] != "git":
+            only_git = False
+            continue
+        where, i = here, 1
+        while i < len(seg) and seg[i].startswith("-"):
+            if seg[i] in ("-C", "-c") and i + 1 < len(seg):
+                where = move(where, seg[i + 1]) if seg[i] == "-C" else where
+                i += 2
+            else:
+                only_git = only_git and seg[i] == "--no-pager"
+                i += 1
+        verb = seg[i] if i < len(seg) else ""
+        only_git = only_git and verb in SAFE_GIT
+        if verb in ("commit", "push"):
+            runs.append((where, verb))
+    if not runs:        # git escondido en otro intérprete o entre comillas: no se sabe dónde corre
+        runs = [(Path(cwd), m.group(1)) for m in GIT_WRITE_RE.finditer(cmd)]
+        only_git = False
+    return runs, only_git
+
+
+def only_documents(folder):
+    """True when every pending change of the repository at `folder` is a document. Unknown means False."""
+    try:
+        r = subprocess.run(["git", "-C", str(folder), "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"],
+                           capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    paths = [Path(entry[3:]) for entry in r.stdout.split("\0") if entry]
+    if r.returncode or not paths:
+        return False
+
+    def document(path):
+        if {"src", "tests"} & set(path.parts[:-1]):
+            return False
+        return path.suffix.lower() in DOC_SUFFIXES or path.name in DOC_NAMES or (path.parts[0] == ".sdlc" and path.suffix == ".json")
+
+    return all(document(p) for p in paths)
+
+
+def check_increment_git(state, verb, folder, only_git):
+    if not isinstance(state, dict):
+        return
+    if state.get("pending_doc_sync"):
+        block("Zero-Drift: registra el [AMENDMENT] en .sdlc/active/01-stories.md y pon 'pending_doc_sync': false.")
+    if not state.get("gates", {}).get("phase_4_5_tests_passed"):
+        if verb == "commit" and only_git and folder is not None and only_documents(folder):
+            return
+        block("Fase 5 incompleta: ejecuta las pruebas (test-runner) antes de hacer commit o push. "
+              "Un commit solo de documentos se permite si no hay otros cambios pendientes y el comando solo usa cd y git.")
+
+
 def check_increment_bash(state, cmd, now):
     if not isinstance(state, dict):
         return
-    if GIT_WRITE_RE.search(cmd):
-        if state.get("pending_doc_sync"):
-            block("Zero-Drift: registra el [AMENDMENT] en .sdlc/active/01-stories.md y pon 'pending_doc_sync': false.")
-        if not state.get("gates", {}).get("phase_4_5_tests_passed"):
-            block("Fase 5 incompleta: ejecuta las pruebas (test-runner) antes de hacer commit o push.")
     until = state.get("freeze_until")
     if until and DEPLOY_RE.search(cmd):
         try:
@@ -299,16 +387,27 @@ def main():
                 "Solo con confirmación explícita del usuario.")
     elif tool == "Bash":
         cmd = inp.get("command", "")
-        root = project_root(cwd)
-        if not root:
-            return
-        check_increment_bash(load_state(root), cmd, now)
+        runs, only_git = git_runs(cmd, cwd) if GIT_WRITE_RE.search(cmd) else ([], False)
+        unknown = False
+        for folder, verb in runs:
+            if folder is None:
+                unknown = True
+                continue
+            target = project_root(folder) if folder.is_dir() else None
+            if target:
+                check_increment_git(load_state(target), verb, folder, only_git)
+        roots = [r for r in [project_root(cwd), *(project_root(f) for f, _ in runs if f is not None)] if r]
+        for root in dict.fromkeys(roots):
+            check_increment_bash(load_state(root), cmd, now)
+        if unknown:
+            ask("No puedo saber en qué carpeta correrá este git commit/push, así que no puedo comprobar las compuertas.")
         if not DEPLOY_RE.search(cmd):
             return
-        fr = freeze_state(root, now)
-        if fr:
-            ask(f"Freeze 24h activo (evento {fr[0].isoformat()} a {fr[1].isoformat()}): "
-                "este comando despliega o migra. Solo con confirmación explícita del usuario.")
+        for root in dict.fromkeys(roots):
+            fr = freeze_state(root, now)
+            if fr:
+                ask(f"Freeze 24h activo (evento {fr[0].isoformat()} a {fr[1].isoformat()}): "
+                    "este comando despliega o migra. Solo con confirmación explícita del usuario.")
 
 
 if __name__ == "__main__":

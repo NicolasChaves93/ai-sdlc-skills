@@ -269,5 +269,63 @@ class Robustness(GateTest):
         self.assertEqual((r.returncode, r.stdout), (0, ""))
 
 
+class DocumentCommits(GateTest):
+    """Commit de documentos con el incremento sin pruebas, y carpeta real donde corre git."""
+
+    def setUp(self):
+        super().setUp()
+        (self.root / ".sdlc").mkdir()
+        (self.root / ".sdlc/state.json").write_text(json.dumps({"level": 2, "gates": {}}))
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        (self.root / ".git/info/exclude").write_text("AGENTS.md\napp-y/\napi-x/\n")
+        self.outside = Path(self._t.name).resolve()
+
+    def run_raw(self, cmd, cwd=None):
+        r = subprocess.run([sys.executable, "-I", str(HOOK)], capture_output=True, text=True,
+                           input=json.dumps({"tool_name": "Bash", "cwd": str(cwd or self.root), "tool_input": {"command": cmd}}))
+        if r.returncode == 2:
+            return "block"
+        return json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"] if r.stdout.strip() else "allow"
+
+    def doc(self, rel):
+        f = self.root / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("x")
+
+    def test_documents_only_commit_allowed_but_not_push(self):
+        self.doc("docs/adr/0001.md")
+        self.doc(".sdlc/active/01-stories.md")
+        self.assertEqual(self.run_raw('git add -A && git commit -qm "docs: x\n\nsegunda línea"'), "allow")
+        self.assertEqual(self.run_raw("git push"), "block")
+
+    def test_code_pending_blocks(self):
+        self.doc("docs/a.md")
+        for rel in ("main.py", "tests/nota.md", "docs/script.sh"):
+            self.doc(rel)
+            with self.subTest(rel):
+                self.assertEqual(self.run_raw("git add docs && git commit -m x"), "block")
+            (self.root / rel).unlink()
+
+    def test_command_that_could_change_files_blocks(self):
+        self.doc("docs/a.md")
+        for cmd in ("cp /tmp/x main.py && git add -A && git commit -m x", "git checkout otra && git commit -m x",
+                    "bash -c 'git commit -m x'", "git commit -m x; rm -f a"):
+            with self.subTest(cmd):
+                self.assertEqual(self.run_raw(cmd), "block")
+
+    def test_gate_follows_the_folder_where_git_runs(self):
+        self.doc("main.py")
+        for cmd in (f"cd {self.root} && git commit -m x", f"git -C {self.root} commit -m x"):
+            with self.subTest(cmd):
+                self.assertEqual(self.run_raw(cmd, cwd=self.outside), "block")
+        self.assertEqual(self.run_raw('cd "$DIR" && git commit -m x', cwd=self.outside), "ask")
+        self.assertEqual(self.run_raw("git commit -m x", cwd=self.outside), "allow")
+
+    def test_pending_doc_sync_still_blocks(self):
+        (self.root / ".sdlc/state.json").write_text(json.dumps({"level": 2, "pending_doc_sync": True, "gates": {}}))
+        self.doc("docs/a.md")
+        self.assertEqual(self.run_raw("git add -A && git commit -m x"), "block")
+
+
 if __name__ == "__main__":
     unittest.main()

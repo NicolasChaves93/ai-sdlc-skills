@@ -47,7 +47,7 @@ El traspaso se hace por archivos del proyecto, no por la conversación:
 3. **Niveles Evolutivos:** `Nivel 1 (Núcleo Puro)` → `Nivel 2 (API Memoria + Postman)` → `Nivel 3 (SQLite)` → `Nivel 4 (PostgreSQL + k6)` → `Nivel 5 (Frontend)`.
 4. **Corte y Freeze 24h:** Sincronizar estado en Notion al cerrar cada nivel y respetar congelamiento de despliegues 24h antes de eventos en vivo.
 
-5. **Compuertas del incremento** (con `.sdlc/state.json`): sin historias cerradas no se edita `src/` ni `tests/`; desde Nivel 2 exige además ADR aceptado; no hay commit sin pruebas ni con documentación pendiente. Un bug menor de Nivel 1 solo exige Fase 1–2.
+5. **Compuertas del incremento** (con `.sdlc/state.json`): sin historias cerradas no se edita `src/` ni `tests/`; desde Nivel 2 exige además ADR aceptado; no hay commit sin pruebas ni con documentación pendiente (un commit **solo de documentos** sí se permite: ningún otro cambio pendiente y un comando que solo use `cd` y `git`; el push sigue bloqueado). Un bug menor de Nivel 1 solo exige Fase 1–2.
 
 ## 5. Protocolo Zero-Drift (hueco descubierto en Fase 4)
 1. Detén la edición de `src/` y pon `"pending_doc_sync": true`.
