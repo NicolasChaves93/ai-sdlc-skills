@@ -49,6 +49,14 @@ El traspaso se hace por archivos del proyecto, no por la conversación:
 
 5. **Compuertas del incremento** (con `.sdlc/state.json`): sin historias cerradas no se edita `src/` ni `tests/`; desde Nivel 2 exige además ADR aceptado; no hay commit sin pruebas ni con documentación pendiente (un commit **solo de documentos** sí se permite: ningún otro cambio pendiente y un comando que solo use `cd` y `git`; el push sigue bloqueado). Un bug menor de Nivel 1 solo exige Fase 1–2.
 
+## 4b. Ritmo: entregas pequeñas (Scrumban)
+- Un incremento se corta en **entregas que el usuario pueda probar** (una o dos historias, cerca de una semana, máximo dos cosas a la vez). Nunca documentar todas las historias antes de construir la primera.
+- Antes de programar una entrega basta: sus historias con escenarios Gherkin y **una página** de diseño. ADR solo para decisiones difíciles de deshacer.
+- Si el usuario va a usar pantallas, mostrar pronto un **prototipo navegable** con datos falsos, aunque la interfaz definitiva sea de un nivel posterior.
+- Notion, versiones y diagramas se actualizan **al cerrar la entrega**, no con cada ajuste. Diagramas extra y simulaciones solo para resolver una duda concreta.
+- No cambia: pruebas, aprobación del usuario y compuertas.
+- Al notar que se documenta sin construir, decirlo y proponer qué construir.
+
 ## 5. Protocolo Zero-Drift (hueco descubierto en Fase 4)
 1. Detén la edición de `src/` y pon `"pending_doc_sync": true`.
 2. Agrega `### [AMENDMENT - YYYY-MM-DD]` en `01-stories.md` con el ajuste y su escenario Gherkin.
