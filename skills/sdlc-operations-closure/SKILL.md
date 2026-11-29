@@ -62,7 +62,7 @@ No hook can check Notion, so this step is a manual gate: a level is not closed u
 Writing to Notion is visible to other people: show the planned changes (step 2 table) and get the user's confirmation before step 2 on the first sync of a level. Never print the Notion token or paste it into any record.
 
 ## Gotchas
-- Conversation and Notion records in Spanish; code, branches and commits in English.
+- Conversation and Notion records in Spanish; code in English; branches and commits per the `git-workflow` skill (Spanish, with work ID).
 - Deploys, data deletion, publishing documents, and anything visible to other people are outward-facing: confirm first.
 - Never print or commit secrets or tokens (Notion, Postman, DB credentials).
 - Never lift or bypass the 24h freeze without explicit user confirmation.
