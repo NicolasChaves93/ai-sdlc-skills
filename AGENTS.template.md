@@ -17,6 +17,7 @@ Este proyecto sigue una fábrica de software evolutiva en 7 fases con separació
   - `systematic-debugging` — ante cualquier bug, test fallido o comportamiento inesperado, antes de proponer una corrección.
   - `postman-cli` — colecciones y pruebas funcionales de API en `postman/` (desde Nivel 2).
   - `k6-load-testing` — pruebas de carga y escalabilidad (desde Nivel 4).
+- **Versionamiento (todas las fases):** `git-workflow` — antes de crear ramas, hacer commit o push, abrir o fusionar un PR, etiquetar o publicar un release.
 
 ### Pre-SDLC comercial (solo clientes externos)
 La cotización es pre-venta, no parte de las Fases 1–7.
@@ -68,4 +69,5 @@ El traspaso se hace por archivos del proyecto, no por la conversación:
 - **Control de versiones en documentos:** todo documento de proyecto (Notion o repositorio) que otra persona lea o apruebe empieza con la tabla `Versión | Fecha | Qué cambió | Quién | Aprobado por`. Cada cambio de contenido agrega una fila y actualiza la propiedad `Versión`: segundo número (1.1) para ajustes; primero (2.0) si cambia el alcance o una regla de negocio. `Aprobado por` queda en `Pendiente` hasta que el usuario lo apruebe; nunca se marca aprobado por él. No reemplaza el historial de Git.
 - **Diagramas:** los procesos se entregan en BPMN (`.bpmn`), dibujados a mano con un carril por rol, divididos según cuándo ocurren y numerados por orden y nivel (`1.0_`, `2.0_`, `2.1_`, `2.1.1_`). Deben pasar `~/proyectos/ai-sdlc-skills/sim-template/lint.sh <archivo>` sin errores ni avisos (reglas: `.bpmnlintrc`). Los demás diagramas UML (casos de uso, estados, dominio, secuencia) van en draw.io (`.drawio`).
 - **Simulación:** una sola por proyecto, fuera del repositorio, que conserva esos dibujos (`compose.json`) y permite simular todo o una parte. Cada valor se marca `negocio`, `real` (confirmado por el usuario, con fuente) o `supuesto`; el valor base es la situación real. Cómo armarla: `~/proyectos/ai-sdlc-skills/sim-template/TECNICO.md`; cómo usarla: su `README.md`.
-- Conversación y Notion en **español**; código, ramas, commits y carpetas (`api-<proyecto>`, `app-<proyecto>`, `infra-<proyecto>`) en **inglés**.
+- Conversación y Notion en **español**; commits en **español**, con notas en el código que expliquen las decisiones no evidentes; código y carpetas (`api-<proyecto>`, `app-<proyecto>`, `infra-<proyecto>`) en **inglés**.
+- **Versionamiento:** ramas `prefijo/ID-descripcion-corta` y commits `tipo(alcance): descripción (ID)`, en español; el resto del flujo está en la skill `git-workflow`.

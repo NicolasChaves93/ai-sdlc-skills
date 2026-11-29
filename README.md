@@ -45,6 +45,9 @@ Procesos en BPMN (reglas en `sim-template/bpmnlintrc.json`, validación con `sim
 ## Simulador
 `sim-template/`: [guía de uso](sim-template/README.md) · [referencia técnica](sim-template/TECNICO.md).
 
+## Versionamiento
+`skills/git-workflow/`: ramas, commits con ID, Pull Requests y releases. Aplica a todos los proyectos.
+
 ## Compuertas del hook
 
 Estas cuatro piden confirmación.

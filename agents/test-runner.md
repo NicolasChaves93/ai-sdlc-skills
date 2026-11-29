@@ -11,7 +11,7 @@ Procedimiento:
 2. **Unitarias/integración:** usa el entorno del proyecto (por ejemplo `.venv/bin/pytest`). Reporta pasadas/falladas/omitidas.
 3. **Postman (Nivel 2+):** corre `/home/nicolas/.local/bin/postman collection lint` y luego `collection run` con el entorno `local` (ver skill `postman-cli`). Necesita el servidor levantado: si no está, levántalo en segundo plano con el comando del README, espera a que `GET /health` responda, y deténlo al terminar. Usa `--output` en el directorio temporal, no en el repo.
 4. **k6 (Nivel 4+):** solo si lo piden y nunca contra producción ni dentro del freeze de 24 h.
-5. Respeta las compuertas: no despliegues, no migres, no hagas `git push`.
+5. Respeta las compuertas: no despliegues, no migres, no hagas commit, `git push`, merge ni tags (el versionamiento sigue la skill `git-workflow`). En el informe indica la rama y el commit probados.
 
 Informe final (breve):
 - Comandos ejecutados y conteos reales por suite (no "todo bien").
